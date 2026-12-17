@@ -130,7 +130,13 @@ get_header(); ?>
             <div class="owwc-single-product-price owwc-product-price">
                 <?php if ( $product->sale_price ) : ?>
                     <del><?php echo esc_html( \OwwCommerce\Core\Formatter::format_price( $product->price ) ); ?></del>
-                    <ins><?php echo esc_html( \OwwCommerce\Core\Formatter::format_price( $product->sale_price ) ); ?></ins>
+                    <?php if ( (float) $product->sale_price <= 0 ) : ?>
+                        <ins><span class="owwc-price-contact-badge">Hubungi Admin</span></ins>
+                    <?php else : ?>
+                        <ins><?php echo esc_html( \OwwCommerce\Core\Formatter::format_price( $product->sale_price ) ); ?></ins>
+                    <?php endif; ?>
+                <?php elseif ( (float) $product->price <= 0 ) : ?>
+                    <span class="owwc-price-contact-badge">Hubungi Admin</span>
                 <?php else : ?>
                     <span><?php echo esc_html( \OwwCommerce\Core\Formatter::format_price( $product->price ) ); ?></span>
                 <?php endif; ?>
@@ -366,7 +372,13 @@ if ( $enable_cart || ( $enable_ext && ! empty( $product->checkout_url ) ) || $en
             <div class="owwc-mobile-price-value owwc-product-price">
                 <?php if ( $product->sale_price ) : ?>
                     <del class="owwc-price-old"><?php echo esc_html( \OwwCommerce\Core\Formatter::format_price( $product->price ) ); ?></del>
-                    <ins><?php echo esc_html( \OwwCommerce\Core\Formatter::format_price( $product->sale_price ) ); ?></ins>
+                    <?php if ( (float) $product->sale_price <= 0 ) : ?>
+                        <ins><span class="owwc-price-contact-badge">Hubungi Admin</span></ins>
+                    <?php else : ?>
+                        <ins><?php echo esc_html( \OwwCommerce\Core\Formatter::format_price( $product->sale_price ) ); ?></ins>
+                    <?php endif; ?>
+                <?php elseif ( (float) $product->price <= 0 ) : ?>
+                    <span class="owwc-price-contact-badge">Hubungi Admin</span>
                 <?php else : ?>
                     <span><?php echo esc_html( \OwwCommerce\Core\Formatter::format_price( $product->price ) ); ?></span>
                 <?php endif; ?>

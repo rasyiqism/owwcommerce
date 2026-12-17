@@ -103,14 +103,17 @@ document.addEventListener('DOMContentLoaded', () => {
             if (variation) {
                 // Update Harga
                 const price = variation.sale_price || variation.price;
-                const priceFormatted = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(price).replace('IDR', 'Rp');
+                const priceNum = Number(price) || 0;
+                const priceHtml = priceNum <= 0
+                    ? '<span class="owwc-price-contact-badge">Hubungi Admin</span>'
+                    : new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(priceNum).replace('IDR', 'Rp');
                 
                 let newPriceHtml = '';
                 if (variation.sale_price) {
                     const oldPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(variation.price).replace('IDR', 'Rp');
-                    newPriceHtml = `<del>${oldPrice}</del> <ins>${priceFormatted}</ins>`;
+                    newPriceHtml = `<del>${oldPrice}</del> <ins>${priceHtml}</ins>`;
                 } else {
-                    newPriceHtml = `<span>${priceFormatted}</span>`;
+                    newPriceHtml = priceNum <= 0 ? priceHtml : `<span>${priceHtml}</span>`;
                 }
                 
                 priceDisplay.forEach(pd => pd.innerHTML = newPriceHtml);
@@ -159,17 +162,25 @@ document.addEventListener('DOMContentLoaded', () => {
                 
                 if (upsellWrap && upsellList) {
                     upsellWrap.style.display = 'block';
-                    upsellList.innerHTML = data.upsells.map(p => `
+                    upsellList.innerHTML = data.upsells.map(p => {
+                        const productUrl = `${owwcSettings.homeUrl}${owwcSettings.productBase}/${p.slug}`;
+                        const imgBlock = p.image_url
+                            ? `<div class="owwc-product-image"><img src="${p.image_url}" alt="${p.title}" loading="lazy"></div>`
+                            : `<div class="owwc-product-image-placeholder"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg></div>`;
+                        return `
                         <div class="owwc-product-card owwc-recommendation-card">
-                            <a href="${owwcSettings.homeUrl}${owwcSettings.productBase}/${p.slug}" style="text-decoration: none; color: inherit;">
-                                <img src="${p.image_url || ''}" style="width: 100%; height: auto; border-radius: 4px; margin-bottom: 10px; display: block;">
-                                <h3 style="font-size: 14px; margin-bottom: 8px;">${p.title}</h3>
-                                <div class="owwc-product-price" style="font-weight: 600; color: var(--owwc-primary);">
-                                    ${new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(p.price).replace('IDR', 'Rp')}
-                                </div>
-                            </a>
-                        </div>
-                    `).join('');
+                            <div class="owwc-product-card-inner">
+                                <a href="${productUrl}" class="owwc-product-link" aria-label="Lihat ${p.title}">
+                                    ${imgBlock}
+                                </a>
+                            </div>
+                            <div class="owwc-product-info">
+                                <h3 class="owwc-product-title">
+                                    <a href="${productUrl}">${p.title}</a>
+                                </h3>
+                            </div>
+                        </div>`;
+                    }).join('');
                 }
             }
         } catch (e) {

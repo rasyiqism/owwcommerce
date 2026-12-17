@@ -305,3 +305,26 @@
     margin-top: 5px;
     display: none;
 }
+
+
+/* === Price Contact Badge (Harga 0 / Hubungi Admin) === */
+.owwc-price-contact-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 12px;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+    vertical-align: middle;
+}
+
+.owwc-product-card .owwc-price-contact-badge,
+.owwc-mobile-price .owwc-price-contact-badge {
+    padding: 3px 10px;
+    font-size: 0.78rem;
+}

@@ -259,11 +259,14 @@ class Plugin {
                     ['owwc-frontend-style'],
                     OWWCOMMERCE_VERSION
                 );
+                $card_css_ver = file_exists( OWWCOMMERCE_PLUGIN_DIR . 'assets/css/product-card.css' )
+                    ? (string) filemtime( OWWCOMMERCE_PLUGIN_DIR . 'assets/css/product-card.css' )
+                    : OWWCOMMERCE_VERSION;
                 wp_enqueue_style(
                     'owwc-product-card',
                     OWWCOMMERCE_PLUGIN_URL . 'assets/css/product-card.css',
                     ['owwc-frontend-style'],
-                    OWWCOMMERCE_VERSION
+                    $card_css_ver
                 );
                 wp_enqueue_style(
                     'owwc-shop-page',
@@ -293,18 +296,24 @@ class Plugin {
                     ['owwc-frontend-style'],
                     OWWCOMMERCE_VERSION
                 );
+                $card_css_ver = file_exists( OWWCOMMERCE_PLUGIN_DIR . 'assets/css/product-card.css' )
+                    ? (string) filemtime( OWWCOMMERCE_PLUGIN_DIR . 'assets/css/product-card.css' )
+                    : OWWCOMMERCE_VERSION;
                 wp_enqueue_style(
                     'owwc-product-card',
                     OWWCOMMERCE_PLUGIN_URL . 'assets/css/product-card.css',
                     ['owwc-frontend-style'],
-                    OWWCOMMERCE_VERSION
+                    $card_css_ver
                 );
 
+                $single_js_ver = file_exists( OWWCOMMERCE_PLUGIN_DIR . 'assets/js/single-product.js' )
+                    ? (string) filemtime( OWWCOMMERCE_PLUGIN_DIR . 'assets/js/single-product.js' )
+                    : OWWCOMMERCE_VERSION;
                 wp_enqueue_script(
                     'owwc-single-product-app',
                     OWWCOMMERCE_PLUGIN_URL . 'assets/js/single-product.js',
                     ['owwc-cart-engine'],
-                    OWWCOMMERCE_VERSION,
+                    $single_js_ver,
                     true
                 );
             }

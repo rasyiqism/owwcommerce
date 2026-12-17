@@ -284,6 +284,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         let selectedAttributes = []; // Format: { id: 1, name: 'Size', terms: ['S', 'M'] }
         let currentVariations = []; // Format: { sku: '', price: 0, sale_price: 0, stock_qty: 0, attributes: { 1: 'S' } }
+        let globalAttributesList = [];
 
         // Fetch Global Attributes
         async function fetchGlobalAttributes() {
@@ -292,16 +293,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     headers: { 'X-WP-Nonce': nonce }
                 });
                 const data = await res.json();
-                if (availableAttrSelect) {
-                    availableAttrSelect.innerHTML = '<option value="">-- Pilih Atribut --</option>';
-                    data.forEach(attr => {
-                        const opt = document.createElement('option');
-                        opt.value = attr.id;
-                        opt.textContent = attr.name;
-                        availableAttrSelect.appendChild(opt);
-                    });
-                }
-                return data;
+                globalAttributesList = Array.isArray(data) ? data : [];
+                return globalAttributesList;
             } catch (e) {
                 console.error("Error loading attributes", e);
                 return [];
@@ -336,37 +329,86 @@ document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('.owwc-tab-link').forEach(link => {
             link.addEventListener('click', (e) => {
                 e.preventDefault();
-                document.querySelectorAll('.owwc-tab-link').forEach(l => {
-                    l.classList.remove('active');
-                    l.style.color = '#666';
-                    l.style.borderBottom = 'none';
-                });
+                document.querySelectorAll('.owwc-tab-link').forEach(l => l.classList.remove('active'));
                 link.classList.add('active');
-                link.style.color = 'inherit';
-                link.style.borderBottom = '2px solid var(--owwc-admin-primary)';
 
-                document.querySelectorAll('.owwc-tab-content').forEach(c => c.style.display = 'none');
-                document.getElementById(link.getAttribute('data-target')).style.display = 'block';
+                document.querySelectorAll('.owwc-tab-content').forEach(c => {
+                    c.classList.remove('active');
+                    c.style.display = '';
+                });
+                const targetTab = document.getElementById(link.getAttribute('data-target'));
+                if (targetTab) {
+                    targetTab.classList.add('active');
+                }
             });
         });
 
-        // Add Attribute
-        addAttrBtn?.addEventListener('click', async () => {
-            const attrId = availableAttrSelect.value;
-            if (!attrId || selectedAttributes.find(a => a.id == attrId)) return;
+        function updateVariationTabBadge() {
+            const varTabBtn = document.querySelector('.owwc-tab-link[data-target="owwc-tab-variations"]');
+            if (varTabBtn) {
+                varTabBtn.textContent = currentVariations.length > 0
+                    ? `Variasi (${currentVariations.length})`
+                    : 'Variasi';
+            }
+        }
 
-            const attrName = availableAttrSelect.options[availableAttrSelect.selectedIndex].text;
+        // Create New Global Attribute Inline
+        const newAttrNameInput  = document.getElementById('owwc-new-attr-name');
+        const newAttrTermsInput = document.getElementById('owwc-new-attr-terms');
+        const createAttrBtn     = document.getElementById('owwc-create-attribute-btn');
 
-            // Fetch Terms
+        createAttrBtn?.addEventListener('click', async () => {
+            const name = newAttrNameInput ? newAttrNameInput.value.trim() : '';
+            if (!name) {
+                owwcAlert('Masukkan nama atribut baru terlebih dahulu.');
+                return;
+            }
+            const rawTerms = newAttrTermsInput ? newAttrTermsInput.value : '';
+            const termNames = rawTerms.split(',').map(s => s.trim()).filter(Boolean);
+
+            createAttrBtn.disabled = true;
+            const origText = createAttrBtn.textContent;
+            createAttrBtn.textContent = 'Membuat…';
+
             try {
-                const res = await fetch(`${owwcSettings.restUrl}owwc/v1/attributes/${attrId}/terms`, {
-                    headers: { 'X-WP-Nonce': nonce }
+                const res = await fetch(`${owwcSettings.restUrl}owwc/v1/attributes`, {
+                    method: 'POST',
+                    headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name })
                 });
-                const terms = await res.json();
+                const createdAttr = await res.json();
+                if (!res.ok || !createdAttr.id) {
+                    throw new Error(createdAttr.message || 'Gagal membuat atribut.');
+                }
 
-                selectedAttributes.push({ id: attrId, name: attrName, terms: terms });
+                const createdTerms = [];
+                for (const tName of termNames) {
+                    const tRes = await fetch(`${owwcSettings.restUrl}owwc/v1/attributes/${createdAttr.id}/terms`, {
+                        method: 'POST',
+                        headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name: tName })
+                    });
+                    if (tRes.ok) {
+                        const tObj = await tRes.json();
+                        createdTerms.push({ ...tObj, checked: true });
+                    }
+                }
+
+                await fetchGlobalAttributes();
+                selectedAttributes.push({
+                    id: String(createdAttr.id),
+                    name: createdAttr.name,
+                    terms: createdTerms
+                });
+                if (newAttrNameInput) newAttrNameInput.value = '';
+                if (newAttrTermsInput) newAttrTermsInput.value = '';
                 renderSelectedAttributes();
-            } catch (e) { owwcAlert("Gagal memuat terms."); }
+            } catch (err) {
+                owwcAlert(err.message || 'Gagal membuat atribut baru.');
+            } finally {
+                createAttrBtn.disabled = false;
+                createAttrBtn.textContent = origText;
+            }
         });
 
         function renderSelectedAttributes() {
@@ -374,26 +416,59 @@ document.addEventListener('DOMContentLoaded', function () {
             selectedAttributes.forEach((attr, idx) => {
                 const div = document.createElement('div');
                 div.className = 'owwc-admin-card';
-                div.style.padding = '15px';
-                div.style.marginBottom = '10px';
-                div.style.background = '#f9f9f9';
+                div.style.padding = '14px 16px';
+                div.style.marginBottom = '12px';
+                div.style.background = '#f8fafc';
+                div.style.border = '1px solid #e2e8f0';
                 div.innerHTML = `
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <strong>${escapeHTML(attr.name)}</strong>
-                        <a href="#" class="owwc-remove-attr" data-idx="${idx}" style="color:var(--owwc-admin-danger); font-size:12px;">Hapus</a>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+                        <strong style="font-size:13px; color:#0f172a;">${escapeHTML(attr.name)}</strong>
+                        <button type="button" class="owwc-remove-attr" data-idx="${idx}" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:6px; padding:4px 10px; font-size:12px; font-weight:600; cursor:pointer;">Hapus</button>
                     </div>
-                    <div style="margin-top:10px;">
-                        ${attr.terms.map(t => `<label style="margin-right:10px; font-size:12px;"><input type="checkbox" checked class="term-check" data-attr-id="${escapeHTML(attr.id)}" data-term-name="${escapeHTML(t.name)}"> ${escapeHTML(t.name)}</label>`).join('')}
+                    <div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                        ${attr.terms.map(t => `<label style="display:inline-flex; align-items:center; gap:6px; padding:5px 12px; background:#fff; border:1px solid #cbd5e1; border-radius:9999px; font-size:12px; font-weight:500; color:#1e293b; cursor:pointer; margin:0;"><input type="checkbox" ${t.checked !== false ? 'checked' : ''} class="term-check" data-attr-id="${escapeHTML(attr.id)}" data-term-name="${escapeHTML(t.name)}" style="margin:0;"> <span>${escapeHTML(t.name)}</span></label>`).join('')}
+                        <div style="display:inline-flex; gap:6px; align-items:center;">
+                            <input type="text" class="owwc-admin-input owwc-new-term-input" data-attr-idx="${idx}" placeholder="Tambah nilai (mis. XL)…" style="width:170px; padding:5px 10px; font-size:12px; border-radius:9999px; margin:0;">
+                            <button type="button" class="owwc-add-term-inline" data-attr-idx="${idx}" style="background:#fff; color:#0f172a; border:1px solid #cbd5e1; border-radius:9999px; padding:5px 12px; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap;">+ Nilai</button>
+                        </div>
                     </div>
                 `;
                 selectedAttrContainer.appendChild(div);
             });
 
-            document.querySelectorAll('.owwc-remove-attr').forEach(a => {
-                a.addEventListener('click', (e) => {
+            document.querySelectorAll('.owwc-remove-attr').forEach(btn => {
+                btn.addEventListener('click', (e) => {
                     e.preventDefault();
-                    selectedAttributes.splice(e.target.getAttribute('data-idx'), 1);
+                    selectedAttributes.splice(parseInt(btn.getAttribute('data-idx'), 10), 1);
                     renderSelectedAttributes();
+                });
+            });
+
+            document.querySelectorAll('.owwc-add-term-inline').forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    const attrIdx = parseInt(btn.getAttribute('data-attr-idx'), 10);
+                    const attr = selectedAttributes[attrIdx];
+                    const input = selectedAttrContainer.querySelector(`.owwc-new-term-input[data-attr-idx="${attrIdx}"]`);
+                    const termName = input ? input.value.trim() : '';
+                    if (!attr || !termName) return;
+
+                    btn.disabled = true;
+                    try {
+                        const res = await fetch(`${owwcSettings.restUrl}owwc/v1/attributes/${attr.id}/terms`, {
+                            method: 'POST',
+                            headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ name: termName })
+                        });
+                        const createdTerm = await res.json();
+                        if (!res.ok || !createdTerm.name) {
+                            throw new Error(createdTerm.message || 'Gagal menambah nilai.');
+                        }
+                        attr.terms.push({ ...createdTerm, checked: true });
+                        renderSelectedAttributes();
+                    } catch (err) {
+                        owwcAlert(err.message || 'Gagal menambah nilai baru.');
+                        btn.disabled = false;
+                    }
                 });
             });
         }
@@ -425,31 +500,48 @@ document.addEventListener('DOMContentLoaded', function () {
                 return;
             }
 
-            currentVariations = combinations.map(combo => ({
-                sku: '',
-                price: document.getElementById('prod-price').value || 0,
-                sale_price: '',
-                stock_qty: 0,
-                attributes: combo
-            }));
+            // Pertahankan data variasi lama jika kombinasi atributnya sama
+            const existingMap = new Map();
+            currentVariations.forEach(v => {
+                const key = Object.keys(v.attributes).sort().map(k => `${k}:${v.attributes[k]}`).join('|');
+                existingMap.set(key, v);
+            });
+
+            currentVariations = combinations.map(combo => {
+                const key = Object.keys(combo).sort().map(k => `${k}:${combo[k]}`).join('|');
+                if (existingMap.has(key)) {
+                    return existingMap.get(key);
+                }
+                return {
+                    sku: '',
+                    price: document.getElementById('prod-price').value || 0,
+                    sale_price: '',
+                    stock_qty: 0,
+                    attributes: combo
+                };
+            });
 
             renderVariationsList();
         });
 
         function renderVariationsList() {
+            updateVariationTabBadge();
             if (!currentVariations.length) {
-                variationsList.innerHTML = '<p style="text-align: center; padding: 20px; color: #999;">Klik "Generate" untuk membuat variasi.</p>';
+                variationsList.innerHTML = '<p style="text-align: center; padding: 20px; color: #999;">Klik "Generate Variations" untuk membuat variasi.</p>';
                 return;
             }
 
             let html = `
+                <div class="owwc-table-responsive">
                 <table class="owwc-admin-table" style="font-size: 13px;">
                     <thead>
                         <tr>
                             <th>Kombinasi</th>
                             <th>SKU</th>
                             <th>Harga (Rp)</th>
+                            <th>Diskon (Rp)</th>
                             <th>Stok</th>
+                            <th style="width:70px; text-align:center;">Aksi</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -457,25 +549,42 @@ document.addEventListener('DOMContentLoaded', function () {
 
             currentVariations.forEach((v, idx) => {
                 const comboDesc = Object.values(v.attributes).join(' / ');
+                const saleVal   = v.sale_price !== null && v.sale_price !== undefined ? v.sale_price : '';
                 html += `
                     <tr>
                         <td><strong>${escapeHTML(comboDesc)}</strong></td>
-                        <td><input type="text" class="owwc-admin-input v-sku" value="${escapeHTML(v.sku)}" data-idx="${idx}" style="padding: 4px 8px;"></td>
-                        <td><input type="number" class="owwc-admin-input v-price" value="${escapeHTML(v.price)}" data-idx="${idx}" style="padding: 4px 8px;"></td>
-                        <td><input type="number" class="owwc-admin-input v-stock" value="${escapeHTML(v.stock_qty)}" data-idx="${idx}" style="padding: 4px 8px;"></td>
+                        <td><input type="text" class="owwc-admin-input v-sku" value="${escapeHTML(v.sku)}" data-idx="${idx}" style="padding: 5px 8px;"></td>
+                        <td><input type="number" class="owwc-admin-input v-price" value="${escapeHTML(v.price)}" data-idx="${idx}" style="padding: 5px 8px;"></td>
+                        <td><input type="number" class="owwc-admin-input v-sale-price" value="${escapeHTML(saleVal)}" data-idx="${idx}" placeholder="Opsional" style="padding: 5px 8px;"></td>
+                        <td><input type="number" class="owwc-admin-input v-stock" value="${escapeHTML(v.stock_qty)}" data-idx="${idx}" style="padding: 5px 8px;"></td>
+                        <td style="text-align:center;"><button type="button" class="owwc-remove-variation" data-idx="${idx}" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:600; cursor:pointer;">Hapus</button></td>
                     </tr>
                 `;
             });
 
-            html += '</tbody></table>';
+            html += '</tbody></table></div>';
             variationsList.innerHTML = html;
 
-            // Sync data back to currentVariations array on change
+            // Sync data back to currentVariations array in real-time on input
             variationsList.querySelectorAll('input').forEach(input => {
-                input.addEventListener('change', (e) => {
-                    const idx = e.target.getAttribute('data-idx');
-                    const field = e.target.classList.contains('v-sku') ? 'sku' : (e.target.classList.contains('v-price') ? 'price' : 'stock_qty');
+                input.addEventListener('input', (e) => {
+                    const idx = parseInt(e.target.getAttribute('data-idx'), 10);
+                    let field = 'stock_qty';
+                    if (e.target.classList.contains('v-sku')) {
+                        field = 'sku';
+                    } else if (e.target.classList.contains('v-price')) {
+                        field = 'price';
+                    } else if (e.target.classList.contains('v-sale-price')) {
+                        field = 'sale_price';
+                    }
                     currentVariations[idx][field] = e.target.value;
+                });
+            });
+
+            variationsList.querySelectorAll('.owwc-remove-variation').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentVariations.splice(parseInt(btn.getAttribute('data-idx'), 10), 1);
+                    renderVariationsList();
                 });
             });
         }
@@ -526,23 +635,40 @@ document.addEventListener('DOMContentLoaded', function () {
                         });
 
                         selectedAttributes = [];
-                        Object.entries(attrsMap).forEach(([attrId, termsSet]) => {
-                            const option = [...availableAttrSelect.options].find(o => o.value == attrId);
-                            const attrName = option ? option.text : 'Atribut #' + attrId;
+                        for (const [attrId, termsSet] of Object.entries(attrsMap)) {
+                            const matchedAttr = globalAttributesList.find(a => String(a.id) === String(attrId));
+                            const attrName = matchedAttr ? matchedAttr.name : 'Atribut #' + attrId;
+                            let mergedTerms = Array.from(termsSet).map(t => ({ name: t, checked: true }));
+                            try {
+                                const tRes = await fetch(`${owwcSettings.restUrl}owwc/v1/attributes/${attrId}/terms`, {
+                                    headers: { 'X-WP-Nonce': nonce }
+                                });
+                                if (tRes.ok) {
+                                    const allTerms = await tRes.json();
+                                    if (Array.isArray(allTerms) && allTerms.length > 0) {
+                                        mergedTerms = allTerms.map(t => ({
+                                            ...t,
+                                            checked: termsSet.has(t.name)
+                                        }));
+                                    }
+                                }
+                            } catch (err) {
+                                // Fallback ke termsSet dari variasi jika fetch gagal
+                            }
                             selectedAttributes.push({
                                 id: attrId,
                                 name: attrName,
-                                terms: Array.from(termsSet).map(t => ({ name: t }))
+                                terms: mergedTerms
                             });
-                        });
+                        }
                         renderSelectedAttributes();
                     }
 
                     if (product.upsell_ids) {
-                        document.getElementById('prod-upsells').value = product.upsell_ids;
+                        upsellsPicker.hydrateFromIds(product.upsell_ids);
                     }
                     if (product.cross_sell_ids) {
-                        document.getElementById('prod-cross-sells').value = product.cross_sell_ids;
+                        crossSellsPicker.hydrateFromIds(product.cross_sell_ids);
                     }
                     if (product.checkout_url) {
                         document.getElementById('prod-checkout-url').value = product.checkout_url;
@@ -586,6 +712,125 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
         }
+
+        // --- LINKED PRODUCTS SEARCH PICKER ---
+        function createLinkedProductPicker(hiddenId, chipsId, searchId, resultsId) {
+            const hiddenInput = document.getElementById(hiddenId);
+            const chipsEl = document.getElementById(chipsId);
+            const searchInput = document.getElementById(searchId);
+            const resultsEl = document.getElementById(resultsId);
+            let selectedItems = []; // [{ id, title }]
+            let searchTimer = null;
+
+            function syncHidden() {
+                if (hiddenInput) {
+                    hiddenInput.value = selectedItems.map(item => item.id).join(', ');
+                }
+            }
+
+            function renderChips() {
+                if (!chipsEl) return;
+                chipsEl.innerHTML = '';
+                selectedItems.forEach((item, idx) => {
+                    const chip = document.createElement('span');
+                    chip.style.cssText = 'display:inline-flex; align-items:center; gap:6px; padding:4px 10px; background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; border-radius:9999px; font-size:12px; font-weight:600;';
+                    chip.innerHTML = `<span>#${escapeHTML(item.id)} — ${escapeHTML(item.title)}</span><button type="button" aria-label="Hapus" style="background:none; border:none; color:#1e40af; font-weight:700; cursor:pointer; padding:0 2px; font-size:14px; line-height:1;">&times;</button>`;
+                    chip.querySelector('button').addEventListener('click', () => {
+                        selectedItems.splice(idx, 1);
+                        syncHidden();
+                        renderChips();
+                    });
+                    chipsEl.appendChild(chip);
+                });
+            }
+
+            async function hydrateFromIds(rawIds) {
+                const ids = String(rawIds || '').split(',').map(s => parseInt(s.trim(), 10)).filter(n => n > 0);
+                if (!ids.length) {
+                    selectedItems = [];
+                    syncHidden();
+                    renderChips();
+                    return;
+                }
+                const loaded = await Promise.all(ids.map(async id => {
+                    try {
+                        const r = await fetch(`${apiBase}/${id}`, { headers: { 'X-WP-Nonce': nonce } });
+                        if (r.ok) {
+                            const p = await r.json();
+                            return { id: p.id || id, title: p.title || `Produk #${id}` };
+                        }
+                    } catch (e) {}
+                    return { id, title: `Produk #${id}` };
+                }));
+                selectedItems = loaded;
+                syncHidden();
+                renderChips();
+            }
+
+            async function doSearch(query) {
+                if (!resultsEl) return;
+                const chosenIds = new Set(selectedItems.map(i => String(i.id)));
+                try {
+                    const url = `${apiBase}?s=${encodeURIComponent(query)}&per_page=10`;
+                    const res = await fetch(url, { headers: { 'X-WP-Nonce': nonce } });
+                    const data = await res.json();
+                    const items = (data.items || []).filter(p => String(p.id) !== String(productId) && !chosenIds.has(String(p.id)));
+
+                    resultsEl.innerHTML = '';
+                    if (!items.length) {
+                        resultsEl.innerHTML = '<div style="padding:10px 12px; font-size:12px; color:#64748b;">Tidak ada produk yang cocok.</div>';
+                    } else {
+                        items.forEach(p => {
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.style.cssText = 'display:flex; justify-content:space-between; align-items:center; width:100%; text-align:left; padding:8px 12px; border:none; border-bottom:1px solid #f1f5f9; background:#fff; cursor:pointer; font-size:13px; color:#0f172a;';
+                            const priceLabel = Number(p.price) <= 0 ? 'Hubungi Admin' : `Rp ${Number(p.price).toLocaleString('id-ID')}`;
+                            btn.innerHTML = `<span><strong>#${escapeHTML(p.id)}</strong> ${escapeHTML(p.title)}</span><span style="font-size:11px; color:#64748b;">${escapeHTML(priceLabel)}</span>`;
+                            btn.addEventListener('mouseenter', () => { btn.style.background = '#f8fafc'; });
+                            btn.addEventListener('mouseleave', () => { btn.style.background = '#fff'; });
+                            btn.addEventListener('click', () => {
+                                selectedItems.push({ id: p.id, title: p.title });
+                                syncHidden();
+                                renderChips();
+                                if (searchInput) searchInput.value = '';
+                                resultsEl.style.display = 'none';
+                            });
+                            resultsEl.appendChild(btn);
+                        });
+                    }
+                    resultsEl.style.display = 'block';
+                } catch (e) {
+                    resultsEl.style.display = 'none';
+                }
+            }
+
+            if (searchInput && resultsEl) {
+                searchInput.addEventListener('input', () => {
+                    clearTimeout(searchTimer);
+                    const q = searchInput.value.trim();
+                    if (!q) {
+                        resultsEl.style.display = 'none';
+                        return;
+                    }
+                    searchTimer = setTimeout(() => doSearch(q), 250);
+                });
+                searchInput.addEventListener('focus', () => {
+                    if (searchInput.value.trim()) {
+                        doSearch(searchInput.value.trim());
+                    }
+                });
+                document.addEventListener('click', (e) => {
+                    if (!resultsEl.contains(e.target) && e.target !== searchInput) {
+                        resultsEl.style.display = 'none';
+                    }
+                });
+            }
+
+            return { hydrateFromIds };
+        }
+
+        const upsellsPicker = createLinkedProductPicker('prod-upsells', 'owwc-upsells-chips', 'owwc-upsells-search', 'owwc-upsells-results');
+        const crossSellsPicker = createLinkedProductPicker('prod-cross-sells', 'owwc-cross-sells-chips', 'owwc-cross-sells-search', 'owwc-cross-sells-results');
 
         // Jalankan inisialisasi form
         initForm();

@@ -59,33 +59,35 @@
                 <!-- Section: Attributes & Variations (Hidden for simple product) -->
                 <div id="owwc-variable-product-section" style="display: none; margin-top: 24px;">
                     <div class="owwc-admin-card">
-                        <div class="owwc-tabs" style="display: flex; gap: 20px; border-bottom: 1px solid var(--owwc-admin-border); margin-bottom: 20px;">
-                            <a href="#" class="owwc-tab-link active" data-target="owwc-tab-attributes" style="padding-bottom: 10px; text-decoration: none; color: inherit; font-weight: 600; border-bottom: 2px solid var(--owwc-admin-primary);">Atribut</a>
-                            <a href="#" class="owwc-tab-link" data-target="owwc-tab-variations" style="padding-bottom: 10px; text-decoration: none; color: #666; font-weight: 600;">Variasi</a>
-                            <a href="#" class="owwc-tab-link" data-target="owwc-tab-linked" style="padding-bottom: 10px; text-decoration: none; color: #666; font-weight: 600;">Linked Products</a>
+                        <div class="owwc-tabs">
+                            <button type="button" class="owwc-tab-item owwc-tab-link active" data-target="owwc-tab-attributes">Atribut</button>
+                            <button type="button" class="owwc-tab-item owwc-tab-link" data-target="owwc-tab-variations">Variasi</button>
+                            <button type="button" class="owwc-tab-item owwc-tab-link" data-target="owwc-tab-linked">Linked Products</button>
                         </div>
 
                         <!-- Tab Atribut -->
-                        <div id="owwc-tab-attributes" class="owwc-tab-content">
+                        <div id="owwc-tab-attributes" class="owwc-tab-content active">
                             <p style="font-size: 13px; color: #666; margin-bottom: 15px;">Pilih atribut global (seperti Warna atau Ukuran) untuk produk ini.</p>
                             
                             <div id="owwc-selected-attributes" style="margin-bottom: 20px;">
                                 <!-- List atribut terpilih muncul di sini -->
                             </div>
 
-                            <div style="display: flex; gap: 10px; align-items: flex-end;">
-                                <div class="form-field" style="flex: 1; margin-bottom: 0;">
-                                    <label>Tambah Atribut Global</label>
-                                    <select id="owwc-available-attributes" class="owwc-admin-select">
-                                        <option value="">-- Pilih Atribut --</option>
-                                    </select>
+                            <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
+                                <div class="form-field" style="flex: 1; min-width: 160px; margin-bottom: 0;">
+                                    <label for="owwc-new-attr-name">Nama Atribut</label>
+                                    <input type="text" id="owwc-new-attr-name" class="owwc-admin-input" placeholder="Cth: Cover, Edisi, Warna">
                                 </div>
-                                <button type="button" id="owwc-add-attribute-btn" class="owwc-admin-btn owwc-btn-outline" style="padding: 10px 15px;">Tambah</button>
+                                <div class="form-field" style="flex: 2; min-width: 220px; margin-bottom: 0;">
+                                    <label for="owwc-new-attr-terms">Nilai (pisahkan koma)</label>
+                                    <input type="text" id="owwc-new-attr-terms" class="owwc-admin-input" placeholder="Cth: Softcover, Hardcover">
+                                </div>
+                                <button type="button" id="owwc-create-attribute-btn" class="owwc-admin-btn owwc-btn-secondary" style="padding: 10px 15px;">+ Tambah Atribut</button>
                             </div>
                         </div>
 
                         <!-- Tab Variasi -->
-                        <div id="owwc-tab-variations" class="owwc-tab-content" style="display: none;">
+                        <div id="owwc-tab-variations" class="owwc-tab-content">
                             <div id="owwc-variations-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
                                 <p style="font-size: 13px; color: #666; margin: 0;">Kelola data unik (harga, stok, SKU) untuk setiap kombinasi atribut.</p>
                                 <button type="button" id="owwc-generate-variations-btn" class="owwc-admin-btn owwc-btn-secondary" style="font-size: 12px; padding: 6px 12px;">Generate Variations</button>
@@ -98,16 +100,22 @@
                         </div>
 
                         <!-- Tab Linked Products -->
-                        <div id="owwc-tab-linked" class="owwc-tab-content" style="display: none;">
-                            <div class="form-field" style="margin-bottom: 20px;">
-                                <label for="prod-upsells">Upsells</label>
-                                <input type="text" id="prod-upsells" class="owwc-admin-input" placeholder="ID produk dipisahkan koma (misal: 12, 15)">
-                                <p style="font-size: 12px; color: #666;">Produk yang Anda rekomendasikan sebagai pengganti produk saat ini (biasanya lebih mahal atau berkualitas lebih baik).</p>
+                        <div id="owwc-tab-linked" class="owwc-tab-content">
+                            <div class="form-field" style="margin-bottom: 20px; position: relative;">
+                                <label for="owwc-upsells-search">Upsells</label>
+                                <input type="hidden" id="prod-upsells" value="">
+                                <div id="owwc-upsells-chips" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;"></div>
+                                <input type="search" id="owwc-upsells-search" class="owwc-admin-input" placeholder="Cari produk upsell berdasarkan nama…" autocomplete="off">
+                                <div id="owwc-upsells-results" style="display: none; position: relative; z-index: 20; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; margin-top: 4px; max-height: 220px; overflow-y: auto; box-shadow: 0 8px 20px rgba(0,0,0,0.08);"></div>
+                                <p style="font-size: 12px; color: #666; margin-top: 6px;">Produk yang Anda rekomendasikan sebagai pengganti produk saat ini (biasanya lebih mahal atau berkualitas lebih baik).</p>
                             </div>
-                            <div class="form-field">
-                                <label for="prod-cross-sells">Cross-sells</label>
-                                <input type="text" id="prod-cross-sells" class="owwc-admin-input" placeholder="ID produk dipisahkan koma (misal: 8, 21)">
-                                <p style="font-size: 12px; color: #666;">Produk yang Anda promosikan di keranjang belanja berdasarkan produk saat ini.</p>
+                            <div class="form-field" style="position: relative;">
+                                <label for="owwc-cross-sells-search">Cross-sells</label>
+                                <input type="hidden" id="prod-cross-sells" value="">
+                                <div id="owwc-cross-sells-chips" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;"></div>
+                                <input type="search" id="owwc-cross-sells-search" class="owwc-admin-input" placeholder="Cari produk cross-sell berdasarkan nama…" autocomplete="off">
+                                <div id="owwc-cross-sells-results" style="display: none; position: relative; z-index: 20; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; margin-top: 4px; max-height: 220px; overflow-y: auto; box-shadow: 0 8px 20px rgba(0,0,0,0.08);"></div>
+                                <p style="font-size: 12px; color: #666; margin-top: 6px;">Produk yang Anda promosikan di keranjang belanja berdasarkan produk saat ini.</p>
                             </div>
                         </div>
                     </div>

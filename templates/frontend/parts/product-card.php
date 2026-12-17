@@ -77,16 +77,5 @@ $img_url  = $product->get_image_url( 'medium' );
                 <?php echo esc_html( $product->title ); ?>
             </a>
         </h2>
-
-        <div class="owwc-product-price">
-            <?php if ( $product->sale_price ) : ?>
-                <div class="owwc-price-sale">
-                    <del class="owwc-price-old"><?php echo esc_html( \OwwCommerce\Core\Formatter::format_price( $product->price ) ); ?></del>
-                    <ins class="owwc-price-current"><?php echo esc_html( \OwwCommerce\Core\Formatter::format_price( $product->sale_price ) ); ?></ins>
-                </div>
-            <?php else : ?>
-                <span class="owwc-price-current"><?php echo esc_html( \OwwCommerce\Core\Formatter::format_price( $product->price ) ); ?></span>
-            <?php endif; ?>
-        </div>
     </div>
 </div>

@@ -35,8 +35,8 @@ transform: translateY(-8px);
 }
 
 .owwc-product-card .owwc-product-image-placeholder {
-width: 100%;
-    min-height: 200px;
+    width: 100%;
+    aspect-ratio: 2 / 3;
     background: linear-gradient(135deg, var(--owwc-bg) 0%, var(--owwc-border) 100%);
     border-radius: var(--owwc-radius-sm);
     margin-bottom: var(--owwc-space-lg);
@@ -46,10 +46,11 @@ width: 100%;
     color: var(--owwc-text-light);
 }
 
-/* Gambar produk yang sudah diupload */
+/* Gambar produk yang sudah diupload — mengikuti rasio asli gambar secara dinamis */
 .owwc-product-card .owwc-product-image {
-position: relative;
+    position: relative;
     width: 100%;
+    height: auto;
     background: #fff;
     border-radius: var(--owwc-radius-sm);
     display: block;
@@ -58,11 +59,11 @@ position: relative;
 }
 
 .owwc-product-card:hover .owwc-product-image {
-background: var(--owwc-bg);
+    background: var(--owwc-bg);
 }
 
 .owwc-product-image img {
-width: 100%;
+    width: 100%;
     height: auto;
     display: block;
     transition: transform 0.6s cubic-bezier(0.165, 0.84, 0.44, 1);

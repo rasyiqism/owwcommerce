@@ -298,11 +298,14 @@ class Menu {
         ]);
 
         // Script Produk (juga dibutuhkan untuk modal/aksi cepat di halaman produk)
+        $products_js_ver = file_exists( OWWCOMMERCE_PLUGIN_DIR . 'assets/js/admin-products.js' )
+            ? (string) filemtime( OWWCOMMERCE_PLUGIN_DIR . 'assets/js/admin-products.js' )
+            : OWWCOMMERCE_VERSION;
         wp_enqueue_script(
             'owwc-admin-products',
             OWWCOMMERCE_PLUGIN_URL . 'assets/js/admin-products.js',
             ['owwc-admin-global'],
-            OWWCOMMERCE_VERSION,
+            $products_js_ver,
             true
         );
 
