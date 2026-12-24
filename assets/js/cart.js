@@ -65,7 +65,10 @@ class OwwCommerceCart {
             ? '<svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>'
             : '<svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>';
 
-        toast.innerHTML = `${icon} <span>${message}</span>`;
+        toast.innerHTML = icon;
+        const msgSpan = document.createElement('span');
+        msgSpan.textContent = String(message ?? '');
+        toast.appendChild(msgSpan);
         container.appendChild(toast);
 
         // Animasi masuk

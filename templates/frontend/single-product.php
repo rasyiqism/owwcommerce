@@ -402,12 +402,15 @@ if ( $enable_cart || ( $enable_ext && ! empty( $product->checkout_url ) ) || $en
 <?php endif; ?>
 
 <!-- Setting data produk untuk owwc-single-product-app eksternal -->
+<?php
+$json_flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+?>
 <script id="owwc-product-settings-json" type="application/json">
 {
-    "productType": <?php echo json_encode($product->type); ?>,
-    "variations": <?php echo json_encode(array_map(fn($v) => $v->to_array(), $product->variations)); ?>,
-    "apiRecUrl": <?php echo json_encode(esc_url_raw( rest_url( 'owwc/v1/products/' . $product->id . '/recommendations' ) )); ?>,
-    "apiReviewUrl": <?php echo json_encode(esc_url_raw( rest_url( 'owwc/v1/products/' . $product->id . '/reviews' ) )); ?>
+    "productType": <?php echo wp_json_encode( $product->type, $json_flags ); ?>,
+    "variations": <?php echo wp_json_encode( array_map( fn($v) => $v->to_array(), $product->variations ), $json_flags ); ?>,
+    "apiRecUrl": <?php echo wp_json_encode( esc_url_raw( rest_url( 'owwc/v1/products/' . $product->id . '/recommendations' ) ), $json_flags ); ?>,
+    "apiReviewUrl": <?php echo wp_json_encode( esc_url_raw( rest_url( 'owwc/v1/products/' . $product->id . '/reviews' ) ), $json_flags ); ?>
 }
 </script>
 

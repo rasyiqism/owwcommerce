@@ -148,6 +148,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Memuat Smart Recommendations
+    const escapeHtml = (val) => String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+
     const loadRecommendations = async () => {
         const apiRecUrl = owwcProductSettings.apiRecUrl;
         if (!apiRecUrl) return;
@@ -163,20 +170,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (upsellWrap && upsellList) {
                     upsellWrap.style.display = 'block';
                     upsellList.innerHTML = data.upsells.map(p => {
-                        const productUrl = `${owwcSettings.homeUrl}${owwcSettings.productBase}/${p.slug}`;
+                        const safeTitle = escapeHtml(p.title);
+                        const safeSlug = encodeURIComponent(p.slug || '');
+                        const productUrl = `${owwcSettings.homeUrl}${owwcSettings.productBase}/${safeSlug}`;
                         const imgBlock = p.image_url
-                            ? `<div class="owwc-product-image"><img src="${p.image_url}" alt="${p.title}" loading="lazy"></div>`
+                            ? `<div class="owwc-product-image"><img src="${escapeHtml(p.image_url)}" alt="${safeTitle}" loading="lazy"></div>`
                             : `<div class="owwc-product-image-placeholder"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg></div>`;
                         return `
                         <div class="owwc-product-card owwc-recommendation-card">
                             <div class="owwc-product-card-inner">
-                                <a href="${productUrl}" class="owwc-product-link" aria-label="Lihat ${p.title}">
+                                <a href="${escapeHtml(productUrl)}" class="owwc-product-link" aria-label="Lihat ${safeTitle}">
                                     ${imgBlock}
                                 </a>
                             </div>
                             <div class="owwc-product-info">
                                 <h3 class="owwc-product-title">
-                                    <a href="${productUrl}">${p.title}</a>
+                                    <a href="${escapeHtml(productUrl)}">${safeTitle}</a>
                                 </h3>
                             </div>
                         </div>`;
@@ -224,17 +233,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     reviewList.innerHTML = data.items.map(r => `
                         <div class="owwc-review-item">
                             <div class="owwc-review-avatar">
-                                <img src="${r.avatar_url || ''}" alt="Avatar">
+                                <img src="${escapeHtml(r.avatar_url || '')}" alt="Avatar">
                             </div>
                             <div class="owwc-review-content">
                                 <div class="owwc-review-meta">
-                                    <span class="owwc-review-author">${r.author_name || 'Anonim'}</span>
+                                    <span class="owwc-review-author">${escapeHtml(r.author_name || 'Anonim')}</span>
                                     <div class="owwc-rating-stars">
                                         ${renderStars(r.rating)}
                                     </div>
                                 </div>
-                                <div class="owwc-review-date">${new Date(r.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-                                <div class="owwc-review-comment">${r.comment}</div>
+                                <div class="owwc-review-date">${escapeHtml(new Date(r.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }))}</div>
+                                <div class="owwc-review-comment">${escapeHtml(r.comment)}</div>
                             </div>
                         </div>
                     `).join('');

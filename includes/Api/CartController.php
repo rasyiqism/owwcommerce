@@ -70,7 +70,9 @@ class CartController extends WP_REST_Controller {
                 if ( ! empty( $item['variation_id'] ) ) {
                     foreach ( $product->variations as $v ) {
                         if ( $v->id == $item['variation_id'] ) {
-                            $price = $v->sale_price ?: $v->price;
+                            $price = ( $v->sale_price !== null && $v->sale_price !== '' )
+                                ? (float) $v->sale_price
+                                : (float) $v->price;
                             $attr_desc = implode( ', ', array_values( $v->attributes ) );
                             $title .= " ({$attr_desc})";
                             break;
@@ -119,6 +121,14 @@ class CartController extends WP_REST_Controller {
         $product = $this->product_repo->find( $product_id );
         if ( ! $product ) {
             return new WP_Error( 'not_found', 'Product not found.', [ 'status' => 404 ] );
+        }
+
+        // Validasi kepemilikan variasi terhadap produk induk (mencegah price tampering)
+        if ( $variation_id > 0 ) {
+            $variation = $this->product_repo->find_variation( $variation_id );
+            if ( ! $variation || (int) ( $variation['product_id'] ?? 0 ) !== $product_id ) {
+                return new WP_Error( 'invalid_variation', 'Variasi produk tidak valid atau tidak sesuai dengan produk yang dipilih.', [ 'status' => 400 ] );
+            }
         }
 
         $this->cart->add_item( $product_id, $qty, $variation_id );

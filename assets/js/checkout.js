@@ -243,7 +243,11 @@ class OwwCommerceCheckout {
 
     showError(msg) {
         if (this.errorBox) {
-            this.errorBox.innerHTML = `<strong>Error:</strong> ${msg}`;
+            this.errorBox.innerHTML = '';
+            const strong = document.createElement('strong');
+            strong.textContent = 'Error: ';
+            this.errorBox.appendChild(strong);
+            this.errorBox.appendChild(document.createTextNode(String(msg ?? '')));
             this.errorBox.style.display = 'block';
         }
         if (window.owwcCart && typeof window.owwcCart.showToast === 'function') {

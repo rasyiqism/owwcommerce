@@ -88,7 +88,18 @@ class CheckoutController extends WP_REST_Controller {
 
             $qty = max( 1, (int) ( $item['qty'] ?? 1 ) );
             $variation_id = isset( $item['variation_id'] ) ? (int) $item['variation_id'] : 0;
-            $variation = $variation_id > 0 ? $this->product_repo->find_variation( $variation_id ) : null;
+            $variation = null;
+
+            if ( $variation_id > 0 ) {
+                $variation = $this->product_repo->find_variation( $variation_id );
+                if ( ! $variation || (int) ( $variation['product_id'] ?? 0 ) !== (int) $product->id ) {
+                    return new WP_Error(
+                        'invalid_variation',
+                        sprintf( 'Variasi tidak valid untuk produk: %s', $product->title ),
+                        [ 'status' => 400 ]
+                    );
+                }
+            }
 
             if ( $variation ) {
                 // Validasi stok variasi cukup
@@ -146,10 +157,14 @@ class CheckoutController extends WP_REST_Controller {
             return new WP_Error( 'invalid_items', 'Semua produk di keranjang tidak valid.', [ 'status' => 400 ] );
         }
 
-        // === STEP 2: Simpan/update customer ===
+        // === STEP 2: Validasi & simpan/update customer ===
         $customer_email = sanitize_email( $data['email'] ?? '' );
+        $first_name     = sanitize_text_field( $data['first_name'] ?? '' );
+        if ( empty( $first_name ) || empty( $customer_email ) || ! is_email( $customer_email ) ) {
+            return new WP_Error( 'invalid_customer', 'Nama depan dan alamat email yang valid wajib diisi.', [ 'status' => 400 ] );
+        }
         $customer_data  = [
-            'first_name' => sanitize_text_field( $data['first_name'] ?? '' ),
+            'first_name' => $first_name,
             'last_name'  => sanitize_text_field( $data['last_name'] ?? '' ),
             'email'      => $customer_email,
             'phone'      => sanitize_text_field( $data['phone'] ?? '' ),
@@ -197,45 +212,61 @@ class CheckoutController extends WP_REST_Controller {
             'postcode'   => sanitize_text_field( $data['postcode'] ?? '' ),
         ] );
 
-        // === STEP 4: Hitung biaya pengiriman ===
+        // === STEP 4: Validasi & hitung biaya pengiriman serta metode pembayaran ===
         $shipping_id      = sanitize_text_field( $data['shipping_method'] ?? '' );
         $payment_id       = sanitize_text_field( $data['payment_method'] ?? '' );
         $shipping_methods = $this->container->get( 'shipping_methods' );
-        $shipping_cost    = 0;
+        $payment_gateways = $this->container->get( 'payment_gateways' );
 
-        if ( isset( $shipping_methods[ $shipping_id ] ) ) {
-            $shipping_cost = $shipping_methods[ $shipping_id ]->calculate_shipping( $cart_items );
+        if ( ! empty( $shipping_methods ) && ( '' === $shipping_id || ! isset( $shipping_methods[ $shipping_id ] ) ) ) {
+            return new WP_Error( 'invalid_shipping_method', 'Metode pengiriman tidak valid.', [ 'status' => 400 ] );
         }
+        if ( ! empty( $payment_gateways ) && ( '' === $payment_id || ! isset( $payment_gateways[ $payment_id ] ) ) ) {
+            return new WP_Error( 'invalid_payment_method', 'Metode pembayaran tidak valid.', [ 'status' => 400 ] );
+        }
+        if ( $payment_id === 'cod' && ! get_option( 'owwc_enable_cod' ) ) {
+            return new WP_Error( 'payment_method_disabled', 'Metode pembayaran COD saat ini dinonaktifkan.', [ 'status' => 400 ] );
+        }
+
+        $shipping_cost = isset( $shipping_methods[ $shipping_id ] )
+            ? $shipping_methods[ $shipping_id ]->calculate_shipping( $cart_items )
+            : 0;
 
         $total_amount += $shipping_cost;
 
         // === STEP 4.5: Proses Kupon Diskon ===
-        $coupon_code    = sanitize_text_field( $data['coupon_code'] ?? '' );
-        $discount_total = 0;
-        $coupon_repo    = new CouponRepository();
+        $coupon_code        = sanitize_text_field( $data['coupon_code'] ?? '' );
+        $applied_coupon     = null;
+        $applied_coupon_str = null;
+        $discount_total     = 0;
+        $coupon_repo        = new CouponRepository();
 
         if ( ! empty( $coupon_code ) ) {
             $coupon = $coupon_repo->find_by_code( $coupon_code );
             if ( $coupon && $coupon->is_valid() ) {
-                $discount_total = $coupon->calculate_discount( $total_amount );
-                $total_amount  = max( 0, $total_amount - $discount_total );
-                // Increment usage moved to after successful order creation
+                $applied_coupon     = $coupon;
+                $applied_coupon_str = $coupon_code;
+                $subtotal_only      = max( 0, $total_amount - $shipping_cost );
+                $discount_total     = $coupon->calculate_discount( $subtotal_only );
+                $total_amount       = max( 0, $total_amount - $discount_total );
             }
         }
 
-        // === STEP 5: Buat order ===
+        // === STEP 5: Buat order dalam transaksi DB atomik ===
+        global $wpdb;
         $order                   = new Order();
         $order->customer_id      = $customer_id;
         $order->status           = 'pending';
         $order->total_amount     = $total_amount;
         $order->payment_method   = $payment_id;
         $order->shipping_method  = $shipping_id;
-        $order->coupon_code      = $coupon_code ?: null;
+        $order->coupon_code      = $applied_coupon_str;
         $order->discount_total   = $discount_total;
         $order->billing_address  = $billing_address;
         $order->shipping_address = $billing_address; // Sama dengan billing untuk MVP
         $order->items            = $order_items;
 
+        $wpdb->query( 'START TRANSACTION' );
         try {
             $saved_order = $this->order_repo->create( $order );
 
@@ -252,8 +283,8 @@ class CheckoutController extends WP_REST_Controller {
             }
 
             // === STEP 6.5: Increment usage kupon jika ada ===
-            if ( ! empty( $coupon_code ) && isset($coupon) && $coupon->id ) {
-                $coupon_repo->increment_usage( $coupon->id );
+            if ( $applied_coupon && $applied_coupon->id ) {
+                $coupon_repo->increment_usage( $applied_coupon->id );
             }
 
             // Update total_spent customer
@@ -262,24 +293,21 @@ class CheckoutController extends WP_REST_Controller {
             }
 
             // === STEP 7: Proses payment gateway ===
-            $payment_gateways = $this->container->get( 'payment_gateways' );
-            $payment_result   = [ 'success' => true, 'redirect_url' => '', 'message' => 'Pesanan berhasil dibuat.' ];
+            $payment_result = [ 'success' => true, 'redirect_url' => '', 'message' => 'Pesanan berhasil dibuat.' ];
 
             if ( isset( $payment_gateways[ $payment_id ] ) ) {
-                // Security check for COD
-                if ( $payment_id === 'cod' && ! get_option( 'owwc_enable_cod' ) ) {
-                    return new WP_Error( 'payment_method_disabled', 'Metode pembayaran COD saat ini dinonaktifkan.', [ 'status' => 400 ] );
-                }
-
                 $gateway        = $payment_gateways[ $payment_id ];
                 $payment_result = $gateway->process_payment( $saved_order->id );
 
                 if ( ! $payment_result['success'] ) {
+                    $wpdb->query( 'ROLLBACK' );
                     return new WP_Error( 'payment_failed', $payment_result['message'] ?? 'Pembayaran gagal.', [ 'status' => 400 ] );
                 }
             }
 
-            // === STEP 8: Kirim Notifikasi Email ===
+            $wpdb->query( 'COMMIT' );
+
+            // === STEP 8: Kirim Notifikasi Email (setelah transaksi commit) ===
             $email_sender = new EmailSender();
             $email_sender->send_order_confirmation( $saved_order );
             $email_sender->send_admin_new_order( $saved_order );
@@ -298,6 +326,7 @@ class CheckoutController extends WP_REST_Controller {
             ] );
 
         } catch ( \Exception $e ) {
+            $wpdb->query( 'ROLLBACK' );
             return new WP_Error( 'checkout_failed', 'Gagal menyimpan pesanan: ' . $e->getMessage(), [ 'status' => 500 ] );
         }
     }
